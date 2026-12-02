@@ -16,12 +16,26 @@
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/cross_module.py 跨模块链路、送检待办、救护交接、实验室名额接口
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
 │   ├── app/services/base.py     共享服务骨架
 │   └── app/store.py          内存数据仓库与示例数据
 ├── .gitignore
 └── docker-compose.yml
 ```
+
+## 遗传样本送检待办与实验室名额
+
+- 页面：`#/genetic_sample-todos`（送检待办列表，列出每条待办缺哪条采集凭据）
+  与 `#/lab-bench`（值班员核对今天唯一名额的去向）。
+- 接口：`GET /api/cross/genetic-sample-todos`、`GET /api/cross/rescue-handover/{id}`、
+  `GET /api/cross/lab-quota`。
+- 名额按自然日只有 1 个，状态分两种：
+  - `补证留用`：待办已登记但缺少实际采集凭据（采集方法/采集日期/采集人），名额先留着；
+  - `实际送检`：凭据核实齐全、样本已真正送到实验室，占用当天名额并生成唯一送检凭据。
+- 实验室不接收来源未核实的样本；名额被实际使用后，补齐另一只动物的凭据也不能重复使用
+  同一天同一名额，原申请保留并登记顺延安排。
+- 同一次申请重复提交 `送检分析` 只返回原有 `送检凭据`，不重复生成。
 
 ## 启动
 

@@ -110,11 +110,20 @@ export function useWorkbench(moduleKey: () => string) {
   const createValues = ref<Record<string, string>>({})
   const createWarnings = ref<Record<string, string>>({})
   const expandedRow = ref<EntryRow | null>(null)
-  const currentRole = ref('')
+  const localRole = ref('')
+  const evidenceEditing = ref<EntryRow | null>(null)
+  const evidenceValues = ref<Record<string, string>>({})
+  const evidenceFields = ['采集方法', '采集日期', '采集人']
+
+  const evidenceGaps = computed(() =>
+    evidenceFields.filter((field) => !String(evidenceEditing.value?.[field] ?? '').trim()),
+  )
+
+  const currentRole = computed(() => localRole.value)
 
   const canCreate = computed(() => {
-    if (!currentRole.value) return true
-    return (roleModules[currentRole.value] || []).includes(moduleKey())
+    if (!localRole.value) return true
+    return (roleModules[localRole.value] || []).includes(moduleKey())
   })
 
   const crossRefs = computed(() => linkMap[moduleKey()] || [])
@@ -166,6 +175,22 @@ export function useWorkbench(moduleKey: () => string) {
     const currentIndex = meta.value.statuses.indexOf(current)
     if (currentIndex < 0) return allActions
     return allActions.filter((action) => {
+      if (action === '补录采集凭据') {
+        return meta.value.key === 'genetic_sample' && current !== '已送检'
+          && ['采集方法', '采集日期', '采集人'].some((field) => !String(row[field] ?? '').trim())
+      }
+      if (action === '登记送检待办') {
+        return meta.value.key === 'genetic_sample' && current !== '已送检'
+          && !String(row['名额占用'] ?? '').trim()
+      }
+      if (action === '取消送检待办') {
+        return meta.value.key === 'genetic_sample' && String(row['名额占用'] ?? '') === '补证留用'
+      }
+      if (action === '顺延送检') {
+        return meta.value.key === 'genetic_sample' && current !== '已送检'
+          && String(row['名额占用'] ?? '') !== '实际送检'
+          && Boolean(row['送检安排'])
+      }
       const target = targets[action]
       if (!target) return false
       const targetIndex = meta.value.statuses.indexOf(target)
@@ -246,7 +271,31 @@ export function useWorkbench(moduleKey: () => string) {
     }
   }
 
+  function openEvidence(row: EntryRow) {
+    evidenceEditing.value = row
+    evidenceValues.value = Object.fromEntries(evidenceFields.map((field) => [field, '']))
+  }
+
+  async function submitEvidence() {
+    if (!evidenceEditing.value) return
+    errorMessage.value = ''
+    try {
+      const result = await applyAction('genetic_sample', Number(evidenceEditing.value.id), '补录采集凭据', {
+        ...evidenceValues.value,
+      })
+      if (!result.ok) throw new Error(result.message)
+      evidenceEditing.value = null
+      await reload()
+    } catch (error) {
+      errorMessage.value = error instanceof Error ? error.message : '补证失败'
+    }
+  }
+
   async function runAction(action: string, row: EntryRow) {
+    if (action === '补录采集凭据') {
+      openEvidence(row)
+      return
+    }
     errorMessage.value = ''
     try {
       const result = await applyAction(meta.value.key, Number(row.id), action)
@@ -273,6 +322,7 @@ export function useWorkbench(moduleKey: () => string) {
     createWarnings,
     expandedRow,
     currentRole,
+    localRole,
     canCreate,
     crossRefs,
     stats,
@@ -288,6 +338,12 @@ export function useWorkbench(moduleKey: () => string) {
     openCreate,
     submitCreate,
     runAction,
+    evidenceEditing,
+    evidenceValues,
+    evidenceFields,
+    evidenceGaps,
+    openEvidence,
+    submitEvidence,
     reload,
   }
 }

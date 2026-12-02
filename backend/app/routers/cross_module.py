@@ -9,6 +9,27 @@ from app.services import service_for, SERVICES
 router = APIRouter(prefix="/api/cross", tags=["跨模块分析"])
 
 
+@router.get("/genetic-sample-todos")
+def genetic_sample_todos() -> dict:
+    """遗传样本送检待办列表：每条待办列出尚缺的采集凭据，并附今日实验室名额状态。"""
+    return SERVICES["genetic_sample"].lab_todos()
+
+
+@router.get("/rescue-handover/{entry_id}")
+def rescue_handover(entry_id: int) -> dict:
+    """救护交接详情：显示该救护对象的采集凭据缺项、补证请求经手班和送检安排。"""
+    detail = SERVICES["genetic_sample"].handover_detail(entry_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail=f"救护档案 {entry_id} 不存在或已归档")
+    return detail
+
+
+@router.get("/lab-quota")
+def lab_quota() -> dict:
+    """实验室送检工作台：今天唯一的名额是补证留用，还是已被有效申请实际送检。"""
+    return SERVICES["genetic_sample"].quota_snapshot()
+
+
 @router.get("/data-links")
 def list_data_links() -> dict:
     """返回系统中所有跨模块数据链路。

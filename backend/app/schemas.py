@@ -29,3 +29,5 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 部分动作需要随动作提交凭据值（例如补录采集方法/日期/采集人）。
+    values: dict[str, Any] = Field(default_factory=dict)

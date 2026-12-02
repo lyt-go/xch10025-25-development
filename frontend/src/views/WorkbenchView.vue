@@ -6,6 +6,8 @@
         <p class="page-desc">{{ meta.desc }}</p>
       </div>
       <div class="page-actions">
+        <a v-if="meta.key === 'genetic_sample'" class="btn ghost" data-testid="open-todos" href="#/genetic_sample-todos">送检待办列表</a>
+        <a v-if="meta.key === 'genetic_sample'" class="btn ghost" data-testid="open-lab-bench" href="#/lab-bench">实验室送检工作台</a>
         <select v-model="currentRole" class="role-select">
           <option value="">全部角色</option>
           <option v-for="r in availableRoles" :key="r" :value="r">{{ r }}</option>
@@ -130,6 +132,22 @@
       </form>
     </div>
 
+    <!-- 采集凭据补录：只补本记录的实际采集事实，不能借用其他个体资料 -->
+    <div v-if="evidenceEditing" class="modal-backdrop" data-testid="evidence-modal">
+      <form class="modal" @submit.prevent="submitEvidence">
+        <h3>为 {{ evidenceEditing.来源个体 }}（{{ evidenceEditing.样本编号 }}）补录采集凭据</h3>
+        <p class="modal-hint">缺项：{{ evidenceGaps.join('、') || '—' }}；补证请求交给 {{ evidenceEditing.交接班次 || '待指定经手班' }}</p>
+        <label v-for="field in evidenceFields" :key="field" class="create-field">
+          <span>{{ field }}</span>
+          <input v-model="evidenceValues[field]" :data-testid="`evidence-${field}`" />
+        </label>
+        <div class="page-actions">
+          <button class="btn" type="button" @click="evidenceEditing = null">取消</button>
+          <button class="btn primary" data-testid="evidence-submit" type="submit">提交补证</button>
+        </div>
+      </form>
+    </div>
+
     <!-- 跨模块引用详情面板 -->
     <div v-if="expandedRow" class="ref-panel">
       <h4>{{ meta.entity }} {{ expandedRow.id }} 的跨模块关联</h4>
@@ -152,16 +170,28 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import { availableRoles, useWorkbench } from '@/composables/useWorkbench'
 
-const props = defineProps<{ moduleKey: string }>()
+const props = defineProps<{ moduleKey: string; currentRole?: string }>()
 const {
   meta, rows, total, errorMessage, filters, filterFields, showCreate, creating,
-  createValues, createWarnings, expandedRow, currentRole, canCreate, crossRefs,
+  createValues, createWarnings, expandedRow, localRole, canCreate, crossRefs,
   stats, statusSummary, getRowRefs, toggleRowRefs, getAvailableActions,
   isWarnAction, isActionDisabled, onFieldChange, resetFilters, exportRows,
-  openCreate, submitCreate, runAction,
+  openCreate, submitCreate, runAction, reload,
+  evidenceEditing, evidenceValues, evidenceFields, evidenceGaps,
+  openEvidence, submitEvidence,
 } = useWorkbench(() => props.moduleKey)
+
+// 侧栏角色与页内角色筛选共用同一个值。
+const currentRole = computed({
+  get: () => props.currentRole || localRole.value,
+  set: (value: string) => {
+    localRole.value = value
+  },
+})
 </script>
 
 <style scoped>
@@ -246,6 +276,7 @@ const {
 .ref-status { color: #94a3b8; }
 .action-warn { color: #b42318 !important; }
 .action-disabled { opacity: 0.4; cursor: not-allowed; }
+.modal-hint { font-size: 12px; color: #b45309; }
 .field-warn { color: #b45309; font-weight: normal; }
 .legend-item { margin-right: 12px; color: #94a3b8; font-size: 12px; }
 .legend-active { color: #1f2937; font-weight: 500; }

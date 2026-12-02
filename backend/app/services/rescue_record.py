@@ -11,7 +11,8 @@ from app.store import store
 class RescueRecordService(BaseModuleService):
     MODULE = "rescue_record"
     ENTITY = "救护档案"
-    LIST_FIELDS = ["救护对象", "发现地点", "伤病情況", "救护措施", "康复状态", "救护人", "救护日期", "备注说明"]
+    LIST_FIELDS = ["救护对象", "发现地点", "伤病情況", "救护措施", "康复状态", "救护人", "救护日期", "备注说明",
+                   "交接班次", "采集凭据", "送检待办"]
     REQUIRED_FIELDS = ["救护对象", "发现地点", "伤病情況"]
     STATUS_ORDER = ["待救护", "救护中", "已康复", "已放归"]
     ACTION_RULES = {"开始救护": "救护中", "记录康复": "已康复", "确认放归": "已放归"}
